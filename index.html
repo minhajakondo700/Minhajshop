@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>MinhajTop ULTIMATE</title>
+
+<style>
+body{
+  margin:0;
+  font-family:sans-serif;
+  color:white;
+  background: linear-gradient(-45deg, #0f172a, #1e293b, #020617, #0f172a);
+  background-size: 400% 400%;
+  animation: gradientBG 10s ease infinite;
+}
+@keyframes gradientBG{0%{background-position:0% 50%}50%{background-position:100% 50%}100%{background-position:0% 50%}}
+
+header{display:flex;justify-content:space-between;padding:15px;background:rgba(0,0,0,0.5);backdrop-filter:blur(10px)}
+button{padding:8px 12px;border:none;border-radius:6px;cursor:pointer}
+.container{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:20px;padding:20px}
+.card{background:rgba(255,255,255,0.05);backdrop-filter:blur(10px);padding:20px;border-radius:15px}
+.card img{width:100%;height:180px;object-fit:cover;border-radius:10px}
+.panel{display:none;padding:20px}
+
+/* CHATBOT */
+.chatbox{
+  position:fixed;
+  bottom:20px;
+  right:20px;
+  width:250px;
+  background:#1e293b;
+  padding:10px;
+  border-radius:10px;
+}
+.chatbox input{width:100%;padding:5px;margin-top:5px}
+
+/* GRAPH */
+canvas{background:#020617;border-radius:10px;margin-top:20px}
+
+</style>
+</head>
+<body>
+
+<header>
+  <h2>🔥 MinhajTop ULTIMATE</h2>
+  <div id="userBox"></div>
+  <button onclick="showAdmin()" id="adminBtn" style="display:none;">Admin</button>
+</header>
+
+<div id="home" class="container"></div>
+<div id="admin" class="panel"></div>
+
+<button onclick="placeOrder()">Checkout</button>
+
+<!-- 🤖 CHATBOT -->
+<div class="chatbox">
+  <div id="chatlog"></div>
+  <input id="chatinput" placeholder="Ask something...">
+  <button onclick="askAI()">Send</button>
+</div>
+
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
+import { getAuth, signInWithPopup, GoogleAuthProvider, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
+import { getFirestore, collection, addDoc, getDocs } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
+
+const firebaseConfig = { apiKey:"YOUR_KEY", authDomain:"YOUR_DOMAIN", projectId:"YOUR_PROJECT_ID" };
+
+const app = initializeApp(firebaseConfig);
+const auth = getAuth(app);
+const db = getFirestore(app);
+const provider = new GoogleAuthProvider();
+
+let user=null,cart=[];
+
+let products=[
+ {name:"T-Shirt",price:500,img:"https://via.placeholder.com/300"},
+ {name:"Shoes",price:1500,img:"https://via.placeholder.com/300"},
+ {name:"Watch",price:2000,img:"https://via.placeholder.com/300"}
+];
+
+function loadProducts(){
+ let html="";
+ products.forEach((p,i)=>{
+  html+=`<div class="card"><img src="${p.img}"/><h3>${p.name}</h3><p>৳${p.price}</p><button onclick="add(${i})">Add</button></div>`;
+ });
+ document.getElementById("home").innerHTML=html;
+}
+window.add=(i)=>cart.push(products[i]);
+
+window.placeOrder=async()=>{
+ if(!user) return alert("Login first");
+ if(cart.length==0) return alert("Cart empty");
+
+ const total=cart.reduce((s,i)=>s+i.price,0);
+ await addDoc(collection(db,"orders"),{items:cart,total,user:user.email,time:new Date().toLocaleString()});
+ alert("Order placed");
+ cart=[];
+};
+
+window.login=()=>signInWithPopup(auth,provider);
+window.logout=()=>signOut(auth);
+
+onAuthStateChanged(auth,(u)=>{user=u;updateUI();});
+
+function updateUI(){
+ let box=document.getElementById("userBox");
+ if(user){
+  box.innerHTML=`${user.email} <button onclick="logout()">Logout</button>`;
+  if(user.email==="minhajakondo700@gmail.com") document.getElementById("adminBtn").style.display="inline-block";
+ }else{
+  box.innerHTML=`<button onclick="login()">Login</button>`;
+ }
+}
+
+// 📊 ADMIN DASHBOARD + GRAPH + ADD PRODUCT
+window.showAdmin=async()=>{
+ document.getElementById("home").style.display="none";
+ document.getElementById("admin").style.display="block";
+
+ const snapshot=await getDocs(collection(db,"orders"));
+ let totals=[];
+
+ let html=`<h2>📊 Dashboard</h2>
+ <canvas id='chart' width='300' height='150'></canvas>
+ 
+ <h3>➕ Add Product</h3>
+ <input id='pname' placeholder='Product Name'>
+ <input id='pprice' placeholder='Price'>
+ <input id='pimg' placeholder='Image URL'>
+ <button onclick='addProduct()'>Add Product</button>
+ `;
+
+ snapshot.forEach(doc=>{
+  let o=doc.data();
+  totals.push(o.total);
+  html+=`<div class='card'><p>${o.user}</p><p>৳${o.total}</p></div>`;
+ });
+
+ document.getElementById("admin").innerHTML=html;
+
+ // graph draw
+ let c=document.getElementById("chart");
+ let ctx=c.getContext("2d");
+ totals.forEach((v,i)=>{
+  ctx.fillRect(i*30,150-v/20,20,v/20);
+ });
+};
+
+// ➕ ADD PRODUCT FUNCTION
+window.addProduct=()=>{
+ let name=document.getElementById("pname").value;
+ let price=document.getElementById("pprice").value;
+ let img=document.getElementById("pimg").value;
+
+ products.push({name,price:Number(price),img});
+ alert("Product Added!");
+ loadProducts();
+};
+
+ // simple graph
+ let c=document.getElementById("chart");
+ let ctx=c.getContext("2d");
+ totals.forEach((v,i)=>{
+  ctx.fillRect(i*30,150-v/20,20,v/20);
+ });
+};
+
+// 🤖 SIMPLE AI CHATBOT
+window.askAI=()=>{
+ let input=document.getElementById("chatinput").value.toLowerCase();
+ let reply="";
+ if(input.includes("price")) reply="All prices in BDT";
+ else if(input.includes("best")) reply="Best product: Watch";
+ else reply="Welcome to MinhajTop!";
+
+ document.getElementById("chatlog").innerHTML+=`<p>🧑 ${input}</p><p>🤖 ${reply}</p>`;
+};
+
+loadProducts();
+</script>
+
+</body>
+</html>
